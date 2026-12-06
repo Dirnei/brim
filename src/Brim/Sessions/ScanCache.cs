@@ -1,26 +1,43 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
 using Brim.Core;
 using Brim.Core.Protocol;
 
 namespace Brim.Sessions;
 
 /// <summary>
-/// Keeps the last finished scan on disk so that the app can show it again when it starts.
-/// The file is a scan in the scanner's own stream format, compressed.
+/// Keeps the last finished scan of every volume on disk, so that the app can show it again when it starts
+/// or when the volume is chosen. Each file is a scan in the scanner's own stream format, compressed.
 /// </summary>
 internal sealed class ScanCache(string directory)
 {
     private const int EntriesPerBatch = 2000;
 
-    public string FilePath { get; } = Path.Combine(directory, "last-scan.brim");
+    private const string FilePattern = "scan-*.brim";
 
-    /// <summary>Writes a result, replacing the one saved before. The result's tree must not change meanwhile.</summary>
+    /// <summary>The file that holds the last scan of a volume. Spellings such as <c>c:</c> and <c>C:\</c> name the same file.</summary>
+    public string PathFor(string volume)
+    {
+        var name = volume.Trim().TrimEnd('\\', '/');
+        if (name.Length == 2 && char.IsAsciiLetter(name[0]) && name[1] == ':')
+        {
+            return Path.Combine(directory, $"scan-{char.ToUpperInvariant(name[0])}.brim");
+        }
+
+        // Anything else, such as a directory, cannot be part of a file name as it is.
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(name));
+        return Path.Combine(directory, $"scan-{Convert.ToHexString(hash, 0, 8)}.brim");
+    }
+
+    /// <summary>Writes a result, replacing the one saved before for the same volume. The result's tree must not change meanwhile.</summary>
     public void Save(ScanResult result)
     {
         Directory.CreateDirectory(directory);
+        var path = PathFor(result.Description.Volume);
 
         // Written beside the old file and swapped in at the end, so a crash leaves the old result intact.
-        var unfinished = FilePath + ".writing";
+        var unfinished = path + ".writing";
         using (var file = File.Create(unfinished))
         using (var compressed = new BrotliStream(file, CompressionLevel.Fastest))
         {
@@ -60,21 +77,42 @@ internal sealed class ScanCache(string directory)
             writer.WriteOutcome(ScanStatus.Completed, result.TotalDuration);
         }
 
-        File.Move(unfinished, FilePath, overwrite: true);
-        File.SetLastWriteTime(FilePath, result.ScannedAt.LocalDateTime);
+        File.Move(unfinished, path, overwrite: true);
+        File.SetLastWriteTime(path, result.ScannedAt.LocalDateTime);
     }
 
-    /// <summary>Reads the saved result, or returns null when there is none or it cannot be read.</summary>
-    public ScanResult? Load()
+    /// <summary>Reads the saved result of a volume, or returns null when there is none or it cannot be read.</summary>
+    public ScanResult? Load(string volume) => Read(PathFor(volume));
+
+    /// <summary>Reads the most recent saved result of any volume, or returns null when none can be read.</summary>
+    public ScanResult? LoadLatest()
     {
-        if (!File.Exists(FilePath))
+        if (!Directory.Exists(directory))
+        {
+            return null;
+        }
+
+        foreach (var path in Directory.GetFiles(directory, FilePattern).OrderByDescending(File.GetLastWriteTimeUtc))
+        {
+            if (Read(path) is { } result)
+            {
+                return result;
+            }
+        }
+
+        return null;
+    }
+
+    private static ScanResult? Read(string path)
+    {
+        if (!File.Exists(path))
         {
             return null;
         }
 
         try
         {
-            using var file = File.OpenRead(FilePath);
+            using var file = File.OpenRead(path);
             using var compressed = new BrotliStream(file, CompressionMode.Decompress);
             var reader = new ScanStreamReader();
             var builder = new ScanTreeBuilder();
@@ -119,7 +157,7 @@ internal sealed class ScanCache(string directory)
                 outcome.Duration,
                 outcome.Duration,
                 warnings,
-                new DateTimeOffset(File.GetLastWriteTime(FilePath)),
+                new DateTimeOffset(File.GetLastWriteTime(path)),
                 IsSaved: true);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException or ScanProtocolException or UnauthorizedAccessException)

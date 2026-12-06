@@ -71,7 +71,7 @@ public sealed class SavedScanAndRemovalTests : IDisposable
         var result = Result();
 
         cache.Save(result);
-        var loaded = cache.Load();
+        var loaded = cache.Load("C:");
 
         Assert.NotNull(loaded);
         Assert.Equal(Describe(result.Tree), Describe(loaded.Tree));
@@ -95,23 +95,82 @@ public sealed class SavedScanAndRemovalTests : IDisposable
         smaller.Add(2, 1, File, 10, 10, "only.txt");
         cache.Save(Result() with { Tree = smaller.Build() });
 
-        Assert.Equal(2, cache.Load()!.Tree.NodeCount);
-        Assert.Equal([cache.FilePath], System.IO.Directory.GetFiles(_directory));
+        Assert.Equal(2, cache.Load("C:")!.Tree.NodeCount);
+        Assert.Equal([cache.PathFor("C:")], System.IO.Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public void Each_volume_keeps_its_own_saved_scan()
+    {
+        var cache = new ScanCache(_directory);
+        var other = new ScanTreeBuilder();
+        other.Add(1, 1, Directory, 0, 0, ".");
+        other.Add(2, 1, File, 10, 10, "only.txt");
+        var onD = Result() with
+        {
+            Tree = other.Build(),
+            Description = new ScanDescription("D:", 500, 10, ScanStrategy.DirectoryWalk, true),
+        };
+
+        cache.Save(Result());
+        cache.Save(onD);
+
+        Assert.Equal("C:", cache.Load("C:")!.Description.Volume);
+        Assert.Equal(12, cache.Load("C:")!.Tree.NodeCount);
+        Assert.Equal("D:", cache.Load("D:")!.Description.Volume);
+        Assert.Equal(2, cache.Load("D:")!.Tree.NodeCount);
+        Assert.Null(cache.Load("E:"));
+        Assert.Equal(2, System.IO.Directory.GetFiles(_directory).Length);
+    }
+
+    [Fact]
+    public void A_volume_is_the_same_however_it_is_spelled()
+    {
+        var cache = new ScanCache(_directory);
+        cache.Save(Result());
+
+        Assert.NotNull(cache.Load("c:"));
+        Assert.NotNull(cache.Load("C:/"));
+        Assert.Equal(cache.PathFor("C:"), cache.PathFor(" c:" + System.IO.Path.DirectorySeparatorChar));
+        Assert.NotEqual(cache.PathFor("C:"), cache.PathFor("C:/Users"));
+        Assert.NotEqual(cache.PathFor("C:/Users"), cache.PathFor("C:/Windows"));
+    }
+
+    [Fact]
+    public void The_latest_saved_scan_is_the_one_scanned_last()
+    {
+        var cache = new ScanCache(_directory);
+        Assert.Null(cache.LoadLatest());
+
+        var onD = Result() with { Description = new ScanDescription("D:", 500, 10, ScanStrategy.FileTable, false) };
+        cache.Save(onD with { ScannedAt = Result().ScannedAt.AddHours(1) });
+        cache.Save(Result());
+
+        Assert.Equal("D:", cache.LoadLatest()!.Description.Volume);
+
+        // A latest file that cannot be read does not hide the older one.
+        System.IO.File.WriteAllText(cache.PathFor("D:"), "not a scan");
+        System.IO.File.SetLastWriteTime(cache.PathFor("D:"), Result().ScannedAt.AddHours(2).LocalDateTime);
+        Assert.Equal("C:", cache.LoadLatest()!.Description.Volume);
     }
 
     [Fact]
     public void Nothing_saved_or_a_damaged_file_gives_no_scan()
     {
         var cache = new ScanCache(_directory);
-        Assert.Null(cache.Load());
+        var path = cache.PathFor("C:");
+        Assert.Null(cache.Load("C:"));
+        Assert.Null(cache.LoadLatest());
 
-        System.IO.File.WriteAllText(cache.FilePath, "not a scan");
-        Assert.Null(cache.Load());
+        System.IO.Directory.CreateDirectory(_directory);
+        System.IO.File.WriteAllText(path, "not a scan");
+        Assert.Null(cache.Load("C:"));
+        Assert.Null(cache.LoadLatest());
 
         cache.Save(Result());
-        var bytes = System.IO.File.ReadAllBytes(cache.FilePath);
-        System.IO.File.WriteAllBytes(cache.FilePath, bytes[..(bytes.Length / 2)]);
-        Assert.Null(cache.Load());
+        var bytes = System.IO.File.ReadAllBytes(path);
+        System.IO.File.WriteAllBytes(path, bytes[..(bytes.Length / 2)]);
+        Assert.Null(cache.Load("C:"));
     }
 
     [Fact]

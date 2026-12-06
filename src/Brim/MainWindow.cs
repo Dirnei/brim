@@ -112,6 +112,12 @@ internal sealed class MainWindow : Window
     private readonly StackPanel _stage = new() { VerticalAlignment = VerticalAlignment.Center, Spacing = 6 };
 
     private UsageViewModel? _usage;
+
+    /// <summary>Whether choosing a volume in the list shows its saved scan. Off until the app has started.</summary>
+    private bool _followVolumeChoice;
+
+    /// <summary>Counts requests to show a saved scan, so that only the latest one is shown.</summary>
+    private int _savedScanRequest;
     private IActorRef? _session;
     private IActorRef? _forwarder;
     private bool _syncingSelection;
@@ -166,6 +172,14 @@ internal sealed class MainWindow : Window
         };
         _cancel.Click += (_, _) => _session?.Tell(ScanSessionActor.Cancel.Instance);
         _skipped.Click += (_, _) => ShowWarnings();
+        _volumes.SelectionChanged += async (_, _) =>
+        {
+            // Choosing another volume shows what is known of it. A running scan is left alone.
+            if (_followVolumeChoice && _session is null && _volumes.SelectedItem is VolumeItem volume)
+            {
+                await ShowSavedScanAsync(volume.Name);
+            }
+        };
 
         _list.ItemTemplate = new FuncDataTemplate<UsageRow>((row, _) => row is null ? null : BuildRow(row));
         _list.SelectionChanged += (_, _) =>
@@ -489,7 +503,8 @@ internal sealed class MainWindow : Window
                     return;
                 }
 
-                await ShowSavedScanAsync();
+                await ShowSavedScanAsync(null);
+                _followVolumeChoice = true;
             }
         }
         catch (Exception exception)
@@ -629,26 +644,56 @@ internal sealed class MainWindow : Window
 
     private const string StartHelp = "Pick a volume and scan it. The map of where its space went appears here.";
 
-    /// <summary>Shows the result of the last scan again, if one was saved, so the app does not start empty.</summary>
-    private async Task ShowSavedScanAsync()
+    /// <summary>
+    /// Shows the saved scan of a volume, if there is one. Without a volume, shows the scan made last,
+    /// whichever volume it was of, so the app does not start empty.
+    /// </summary>
+    private async Task ShowSavedScanAsync(string? volume)
     {
+        var request = ++_savedScanRequest;
+        ShowUsage(null);
         ShowStage("", "Reading the result of the last scan\u2026");
-        var saved = await Task.Run(_cache.Load);
+        var saved = await Task.Run(() => volume is null ? _cache.LoadLatest() : _cache.Load(volume));
 
-        // A scan the user started meanwhile wins.
-        if (_session is not null || _usage is not null)
+        // A scan the user started meanwhile wins, and so does a volume chosen after this one.
+        if (_session is not null || _usage is not null || request != _savedScanRequest)
         {
             return;
         }
 
         if (saved is null)
         {
-            ShowStage("", StartHelp + Environment.NewLine + Environment.NewLine + KeyHelp);
+            var help = volume is null ? StartHelp : $"No scan of {volume} is saved yet. Press Scan or F5 to scan it.";
+            ShowStage("", help + Environment.NewLine + Environment.NewLine + KeyHelp);
+            _status.Text = "";
             return;
+        }
+
+        if (volume is null)
+        {
+            ChooseVolume(saved.Description.Volume);
         }
 
         ShowUsage(new UsageViewModel(saved));
         _status.Text = $"Saved scan of {saved.Description.Volume} from {saved.ScannedAt:g}. Press F5 to scan again.";
+    }
+
+    /// <summary>Makes the volume list show a volume, without that counting as the user's choice.</summary>
+    private void ChooseVolume(string volume)
+    {
+        if (_volumes.ItemsSource is not IEnumerable<VolumeItem> items)
+        {
+            return;
+        }
+
+        var name = volume.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
+        if (items.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)) is { } match)
+        {
+            var follow = _followVolumeChoice;
+            _followVolumeChoice = false;
+            _volumes.SelectedItem = match;
+            _followVolumeChoice = follow;
+        }
     }
 
     private void SaveScan(ScanResult result)
