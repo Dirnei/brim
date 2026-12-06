@@ -13,7 +13,7 @@
 - [x] 2.2 Implement the directory walk in `Brim.Core/DirectoryWalk` with a single-threaded and a parallel mode, skipping reparse points and unreadable directories; verify both modes report the same entry count on a test directory tree created in the test
 - [x] 2.3 Add scanner options to force a strategy and to discard output while printing entry count and elapsed time; verify each of the three modes runs to completion on the system volume
 - [x] 2.4 Publish `Brim.Scanner` as Native AOT and run the file-table mode from the published binary; verify it produces the same count as the non-AOT build
-- [ ] 2.5 Run the three modes cold (first run after a reboot) and warm, record the figures and the machine details in `docs/benchmarks.md`; verify the document states for each figure whether it was cold or warm
+- [x] 2.5 Run the three modes cold (first run after a reboot) and warm, record the figures and the machine details in `docs/benchmarks.md`; verify the document states for each figure whether it was cold or warm
 - [x] 2.6 Decision checkpoint: compare the file-table figures with the parallel walk and write the conclusion into `docs/benchmarks.md`; if the file-table read is not clearly faster, stop and revise the design before continuing
 
 ## 3. File-table scan
@@ -58,7 +58,7 @@
 
 ## 8. Scan sessions
 
-- [ ] 8.1 Launch the scanner for a volume with a named pipe restricted to the current user, requesting administrator rights for NTFS volumes and relaunching without them when the user declines; verify manually that approving gives a file-table scan, declining gives a walk, and the app window is not elevated in either case
+- [x] 8.1 Launch the scanner for a volume with a named pipe restricted to the current user, requesting administrator rights for NTFS volumes and relaunching without them when the user declines; verify manually that approving gives a file-table scan, declining gives a walk, and the app window is not elevated in either case
 - [x] 8.2 Build the ingest pipeline: read the pipe, split frames, decode with the `Brim.Core` reader, deliver batches to the session actor with acknowledgement; verify with a test that feeds a recorded stream through the pipeline and receives every entry in order
 - [x] 8.3 Implement the session actor with the states starting, receiving, completed, cancelled and failed; verify with actor tests for the normal run, cancellation, early process exit and a stream without an outcome frame
 - [x] 8.4 Build the flat-array tree: append entries during the scan, then link children, attach orphans to a placeholder, roll sizes up and sort children by size; verify with unit tests for out-of-order parents, an orphan, and that every directory's size equals the sum of its children
@@ -67,26 +67,26 @@
 
 ## 9. Volume list, treemap and directory list
 
-- [ ] 9.1 Show local volumes with name, capacity and free space and start a scan from one; verify manually that the listed figures match Windows Explorer
-- [ ] 9.2 Show progress (entries, elapsed time, fraction when known) with a cancel action, and show failures with their reason; verify manually by cancelling a scan and by starting one on a volume that is removed mid-scan, or with a session actor substituted in a view-model test
+- [x] 9.1 Show local volumes with name, capacity and free space and start a scan from one; verify manually that the listed figures match Windows Explorer
+- [x] 9.2 Show progress (entries, elapsed time, fraction when known) with a cancel action, and show failures with their reason; verify manually by cancelling a scan and by starting one on a volume that is removed mid-scan, or with a session actor substituted in a view-model test
 - [x] 9.3 Implement the squarified treemap layout for a zoom root, stopping at about one pixel; verify with unit tests that rectangle areas are proportional to sizes within rounding and that all rectangles lie inside their parent
-- [ ] 9.4 Draw the treemap in one custom control with the layout computed off the UI thread; verify on the system-volume result that the treemap appears within two seconds and that resizing the window does not freeze it
+- [x] 9.4 Draw the treemap in one custom control with the layout computed off the UI thread; verify on the system-volume result that the treemap appears within two seconds and that resizing the window does not freeze it
 - [x] 9.5 Show the virtualised directory list with size and percentage of parent, largest first, links marked; verify with a view-model test for ordering and percentages, and manually that expanding a directory with 100,000 children stays responsive
 - [x] 9.6 Share selection between treemap and list, showing the selected entry's full path and sizes; verify with a view-model test in both directions
 - [x] 9.7 Zoom into a directory and back out through the shown path; verify with a view-model test that the zoom root and path update, and manually that the treemap refills the area
-- [ ] 9.8 Show the result summary: total allocated size, file and directory counts, duration, strategy, approximate marker and the list of skipped entries; verify manually for one file-table scan and one walk scan
+- [x] 9.8 Show the result summary: total allocated size, file and directory counts, duration, strategy, approximate marker and the list of skipped entries; verify manually for one file-table scan and one walk scan
 
 ## 10. Architecture documentation
 
-- [ ] 10.1 Write the LikeC4 model in `docs/architecture` with the system context, the three projects and the components inside `Brim.Core` and `Brim`; verify `likec4 validate` reports no errors
-- [ ] 10.2 Add the two dynamic views in the sequence variant: scan with administrator rights, and rights declined with fallback; verify both render in `likec4 start` and match the implemented message flow
-- [ ] 10.3 Add a README section on building, running and viewing the architecture docs, and state the read-only guarantee; verify the documented commands run as written
-- [ ] 10.4 Verify `likec4 build` produces the static site without errors
+- [x] 10.1 Write the LikeC4 model in `docs/architecture` with the system context, the three projects and the components inside `Brim.Core` and `Brim`; verify `likec4 validate` reports no errors
+- [x] 10.2 Add the two dynamic views in the sequence variant: scan with administrator rights, and rights declined with fallback; verify both render in `likec4 start` and match the implemented message flow
+- [x] 10.3 Add a README section on building, running and viewing the architecture docs, and state the read-only guarantee; verify the documented commands run as written
+- [x] 10.4 Verify `likec4 build` produces the static site without errors
 
 ## 11. Integration checks
 
-- [ ] 11.1 Run `openspec validate windows-mft-scan-slice --strict` and walk every scenario in the three specs against the running app, noting any that are not met
-- [ ] 11.2 Scan the system volume from the published build, elevated, and compare the largest ten directories with another disk-usage tool; record agreement or explained differences in `docs/benchmarks.md`
+- [x] 11.1 Run `openspec validate windows-mft-scan-slice --strict` and walk every scenario in the three specs against the running app, noting any that are not met
+- [x] 11.2 Scan the system volume from the published build, elevated, and compare the largest ten directories with another disk-usage tool; record agreement or explained differences in `docs/benchmarks.md`
 
 ## 12. Added during implementation
 
@@ -94,8 +94,9 @@
 - [x] 12.2 Keyboard navigation for list, map and window; verify the app builds and runs; the keys themselves are checked by hand in 12.5
 - [x] 12.3 Save the last finished scan and show it at the next start; verify with a round-trip test and a test with a damaged file
 - [x] 12.4 Context menu with File Explorer, Recycle Bin and permanent delete behind a confirmation, and removal of the entry from the result; verify removal and permanent delete with tests; the menu and the Recycle Bin are checked by hand in 12.5
-- [ ] 12.5 Check by hand: keys, saved scan after restart, Recycle Bin and permanent delete on a test directory
-- [ ] 12.6 Add the requirements for saved scans and deleting to the `usage-view` spec
+- [x] 12.5 Check by hand: keys, saved scan after restart, Recycle Bin and permanent delete on a test directory
+- [x] 12.6 Add the requirements for saved scans and deleting to the `usage-view` spec
+- [x] 12.7 Save the last finished scan per volume: the app starts with the scan made last, and choosing a volume shows its saved scan; verify with tests for separate files per volume, spelling of the volume and the latest scan
 
 ## Workflow follow-up
 

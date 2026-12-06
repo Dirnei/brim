@@ -1,0 +1,93 @@
+views {
+
+  view index {
+    title 'Brim: system context'
+    description 'Who uses Brim and what it touches'
+    include user, brim, windows, volume
+  }
+
+  view containers of brim {
+    title 'Brim: the three projects'
+    description 'The app, the scanner process and the library both of them load'
+    include *
+  }
+
+  view appComponents of brim.app {
+    title 'Inside the app (Brim)'
+    include *
+  }
+
+  view coreComponents of brim.core {
+    title 'Inside Brim.Core'
+    include *
+  }
+
+  dynamic view scanWithRights {
+    variant sequence
+    title 'Scan with administrator rights'
+    description 'An NTFS volume, and the user approves the rights prompt: the scanner reads the file table'
+
+    user -> brim.app.window 'chooses a volume and presses Scan'
+    brim.app.window -> brim.app.sessions 'StartScan(volume, subscriber)'
+    brim.app.sessions -> brim.app.session 'creates the session'
+    brim.app.session -> brim.app.launcher 'LaunchAsync(volume)'
+    brim.app.launcher -> windows 'start scanner as administrator, with the pipe name' {
+      notes 'The launcher has created a named pipe that only the current user may open.'
+    }
+    windows -> user 'rights prompt'
+    user -> windows 'approves'
+    windows -> brim.scanner 'starts, elevated'
+    brim.scanner -> brim.app.launcher 'connects to the pipe'
+    brim.app.session <- brim.app.launcher 'connection'
+    brim.app.session -> brim.app.ingest 'runs the stream'
+    brim.scanner -> brim.core.volumeScanner 'runs the scan'
+    brim.core.volumeScanner -> brim.core.fileTable 'strategy: file table'
+    brim.core.fileTable -> volume 'reads the file table, read-only'
+    brim.scanner -> brim.app.ingest 'greeting, description, entry batches, progress, outcome' {
+      notes 'Through the pipe. The description names the file-table strategy; sizes are exact.'
+    }
+    brim.app.ingest -> brim.app.session 'one message at a time, each acknowledged'
+    brim.app.session -> brim.app.forwarder 'Progressed, a few times per second'
+    brim.app.forwarder -> brim.app.window 'shows progress'
+    brim.app.session -> brim.app.tree 'builds the tree after the outcome'
+    brim.app.session -> brim.app.forwarder 'Completed(result)'
+    brim.app.forwarder -> brim.app.window 'result'
+    brim.app.window -> brim.app.usage 'shows treemap and list'
+    brim.app.window -> brim.app.cache 'saves the scan'
+  }
+
+  dynamic view scanRightsDeclined {
+    variant sequence
+    title 'Rights declined, fallback'
+    description 'An NTFS volume, and the user declines the rights prompt: the scanner walks the directories'
+
+    user -> brim.app.window 'chooses a volume and presses Scan'
+    brim.app.window -> brim.app.sessions 'StartScan(volume, subscriber)'
+    brim.app.sessions -> brim.app.session 'creates the session'
+    brim.app.session -> brim.app.launcher 'LaunchAsync(volume)'
+    brim.app.launcher -> windows 'start scanner as administrator, with the pipe name'
+    windows -> user 'rights prompt'
+    user -> windows 'declines'
+    brim.app.launcher <- windows 'start refused: cancelled by the user'
+    brim.app.launcher -> brim.scanner 'starts again without rights, with a new pipe' {
+      notes 'The app does not choose a strategy. The scanner finds that it has no administrator rights and picks the walk itself.'
+    }
+    brim.scanner -> brim.app.launcher 'connects to the pipe'
+    brim.app.session <- brim.app.launcher 'connection'
+    brim.app.session -> brim.app.ingest 'runs the stream'
+    brim.scanner -> brim.core.volumeScanner 'runs the scan'
+    brim.core.volumeScanner -> brim.core.walk 'strategy: directory walk'
+    brim.core.walk -> volume 'lists directories, read-only'
+    brim.scanner -> brim.app.ingest 'greeting, description, entry batches, progress, warnings, outcome' {
+      notes 'The description says the sizes are approximate. Directories that cannot be read arrive as warnings.'
+    }
+    brim.app.ingest -> brim.app.session 'one message at a time, each acknowledged'
+    brim.app.session -> brim.app.forwarder 'Progressed, a few times per second'
+    brim.app.forwarder -> brim.app.window 'shows progress'
+    brim.app.session -> brim.app.tree 'builds the tree after the outcome'
+    brim.app.session -> brim.app.forwarder 'Completed(result)'
+    brim.app.forwarder -> brim.app.window 'result, marked approximate'
+    brim.app.window -> brim.app.usage 'shows treemap and list'
+    brim.app.window -> brim.app.cache 'saves the scan'
+  }
+}

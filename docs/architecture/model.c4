@@ -1,0 +1,149 @@
+model {
+
+  user = person 'User' {
+    description 'Wants to know what fills a volume'
+  }
+
+  windows = externalSystem 'Windows' {
+    description 'Starts processes and asks the user before granting administrator rights'
+  }
+
+  volume = externalSystem 'Volume' {
+    description 'The storage volume being scanned, NTFS or any other filesystem'
+    style {
+      shape storage
+    }
+  }
+
+  brim = softwareSystem 'Brim' {
+    description 'Disk-usage tool: scans a volume and shows what occupies it as a treemap'
+
+    app = desktopApp 'Brim' {
+      description 'The app the user sees. Never runs with administrator rights.'
+      technology 'Avalonia, Akka.NET'
+
+      window = component 'Main window' {
+        description 'Volume list, scan and cancel, progress, and the result with its treemap and directory list'
+        technology 'Avalonia'
+      }
+      usage = component 'Usage view' {
+        description 'What is shown of a finished scan: view model, treemap layout and drawing, sizes by kind of file'
+        technology 'UsageViewModel, TreemapControl'
+      }
+      fileActions = component 'File actions' {
+        description 'Shows a file in the file manager, moves it to the Recycle Bin or deletes it, on request only'
+        technology 'FileActions'
+      }
+      scannerExecutable = component 'Scanner check' {
+        description 'Finds the scanner next to the app and asks for its version before the first scan'
+        technology 'ScannerExecutable'
+      }
+      sessions = component 'Scan sessions' {
+        description 'Parent of the scans in progress, one child per scan'
+        technology 'ScanSessionsActor'
+      }
+      session = component 'Scan session' {
+        description 'One scan from start to end: starts the scanner, takes in its messages, owns the tree while it grows'
+        technology 'ScanSessionActor'
+      }
+      launcher = component 'Scanner launcher' {
+        description 'Creates a named pipe for the current user only and starts the scanner, with a rights prompt for NTFS volumes'
+        technology 'ScannerLauncher'
+      }
+      ingest = component 'Scan ingest' {
+        description 'Turns the bytes on the pipe into messages, read only as fast as the session takes them'
+        technology 'Akka.Streams'
+      }
+      tree = component 'Scan tree' {
+        description 'The scanned entries as flat arrays; built once when the scan ends, then never changed'
+        technology 'ScanTreeBuilder, ScanTree'
+      }
+      forwarder = component 'Event forwarder' {
+        description 'Subscribes to a scan on behalf of the window, which is not an actor'
+        technology 'ScanEventForwarder'
+      }
+      cache = component 'Scan cache' {
+        description 'Keeps the last finished scan of every volume on disk, in the scanner\'s stream format, to show it again'
+        technology 'ScanCache'
+      }
+    }
+
+    scanner = executable 'Brim.Scanner' {
+      description 'Headless scanner, one process per scan. The only part that is given administrator rights.'
+      technology 'Native AOT'
+
+      command = component 'Scanner command' {
+        description 'Reads the arguments, opens the output and runs one scan'
+        technology 'ScannerCommand'
+      }
+      output = component 'Output channel' {
+        description 'The named pipe given by the app, or standard output when there is none'
+        technology 'OutputChannel'
+      }
+    }
+
+    core = library 'Brim.Core' {
+      description 'Scan strategies and the scanner protocol. No Akka, no UI; loaded by the scanner and by the app.'
+      technology '.NET library, AOT-compatible'
+
+      volumeScanner = component 'Volume scanner' {
+        description 'Runs one scan: picks the strategy, reports progress, writes the stream'
+        technology 'VolumeScanner, ScanStrategy'
+      }
+      fileTable = component 'File-table scan' {
+        description 'Reads the NTFS file table from the raw volume and parses its records on several threads'
+        technology 'Brim.Core.Ntfs'
+      }
+      walk = component 'Directory walk' {
+        description 'Lists every directory. Works everywhere; slower, with approximate sizes'
+        technology 'Brim.Core.DirectoryWalk'
+      }
+      writer = component 'Stream writer' {
+        description 'Writes a scan as length-prefixed frames'
+        technology 'ScanStreamWriter'
+      }
+      reader = component 'Stream reader' {
+        description 'Reads frames from bytes that arrive in pieces of any size and rejects anything else'
+        technology 'ScanStreamReader'
+      }
+    }
+  }
+
+  // The user and the system around Brim
+  user -> brim.app.window 'picks a volume, scans, explores the result'
+  windows -> user 'asks whether the scanner may have administrator rights'
+
+  // Inside the app
+  brim.app.window -> brim.app.scannerExecutable 'checks the scanner at start'
+  brim.app.scannerExecutable -> brim.scanner.command 'runs with --version'
+  brim.app.window -> brim.app.sessions 'StartScan'
+  brim.app.sessions -> brim.app.session 'creates one per scan'
+  brim.app.session -> brim.app.launcher 'LaunchAsync'
+  brim.app.launcher -> windows 'starts the scanner, asking for administrator rights'
+  brim.app.launcher -> brim.scanner.command 'starts with the pipe name'
+  brim.app.session -> brim.app.ingest 'runs, acknowledging every message'
+  brim.app.ingest -> brim.core.reader 'decodes with'
+  brim.app.session -> brim.app.tree 'adds batches, builds at the end'
+  brim.app.session -> brim.app.forwarder 'progress and outcome'
+  brim.app.forwarder -> brim.app.window 'ScanEvent'
+  brim.app.window -> brim.app.usage 'shows a result'
+  brim.app.usage -> brim.app.tree 'reads'
+  brim.app.window -> brim.app.cache 'saves and loads the last scan of a volume'
+  brim.app.cache -> brim.core.writer 'writes with'
+  brim.app.cache -> brim.core.reader 'reads with'
+  brim.app.window -> brim.app.fileActions 'delete, recycle, show'
+  brim.app.fileActions -> volume 'changes only what the user confirms'
+
+  // The scanner process
+  brim.scanner.command -> brim.core.volumeScanner 'runs the scan'
+  brim.scanner.command -> brim.scanner.output 'opens'
+  brim.core.volumeScanner -> brim.core.fileTable 'NTFS with administrator rights'
+  brim.core.volumeScanner -> brim.core.walk 'otherwise'
+  brim.core.volumeScanner -> brim.core.writer 'greeting, description, entries, progress, warnings, outcome'
+  brim.core.writer -> brim.scanner.output 'frames'
+  brim.scanner.output -> brim.app.ingest 'scan stream' {
+    technology 'named pipe'
+  }
+  brim.core.fileTable -> volume 'reads the file table, read-only'
+  brim.core.walk -> volume 'lists directories, read-only'
+}

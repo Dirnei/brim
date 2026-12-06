@@ -134,3 +134,87 @@ user start another scan.
 #### Scenario: Scan fails midway
 - **WHEN** a running scan fails
 - **THEN** the application shows the reason and returns to the volume list
+
+### Requirement: The last scan of each volume is kept and shown again
+The application SHALL keep the result of the last completed scan of every volume and
+SHALL show a kept result again without scanning: at start, the one made most recently,
+and afterwards the one of whichever volume the user chooses. A kept result SHALL be
+marked as saved, with the time it was made.
+
+#### Scenario: Starting with saved scans
+- **WHEN** the application starts and results of earlier scans are kept
+- **THEN** it shows the result that was made most recently and selects that volume
+- **AND** it says that this is a saved scan and when it was made
+
+#### Scenario: Starting without saved scans
+- **WHEN** the application starts and no result is kept
+- **THEN** it shows no result and tells the user how to start a scan
+
+#### Scenario: Choosing a volume that was scanned before
+- **WHEN** the user chooses another volume of which a result is kept, and no scan is running
+- **THEN** the application shows the kept result of that volume
+
+#### Scenario: Choosing a volume that was not scanned before
+- **WHEN** the user chooses a volume of which no result is kept, and no scan is running
+- **THEN** the result of the volume shown before is taken away
+- **AND** the application says that no scan of the chosen volume is saved
+
+#### Scenario: A new scan replaces only its own volume's result
+- **WHEN** a scan of a volume completes
+- **THEN** the kept result of that volume is replaced
+- **AND** the kept results of other volumes stay as they were
+
+#### Scenario: Scans that did not complete are not kept
+- **WHEN** a scan is cancelled or fails
+- **THEN** the result kept for that volume before, if any, stays as it was
+
+#### Scenario: A kept result cannot be read
+- **WHEN** the kept result of a volume is damaged or was written in a format the application does not read
+- **THEN** the application treats the volume as having no kept result
+- **AND** shows no error for it
+
+### Requirement: User can show an entry in the file manager
+The application SHALL let the user open the system's file manager at the selected file
+or directory.
+
+#### Scenario: Show in the file manager
+- **WHEN** the user asks to show the selected entry in the file manager
+- **THEN** the file manager opens with that entry selected
+
+#### Scenario: The file manager cannot be opened
+- **WHEN** the file manager cannot be opened for the entry
+- **THEN** the application shows the path and the reason
+
+### Requirement: User can delete an entry after confirming
+The application SHALL let the user move the selected file or directory to the Recycle
+Bin, where the system has one, or delete it permanently. It SHALL NOT delete anything
+before the user has confirmed a question that names the full path, the size on disk and
+what the action means. After a successful deletion the entry SHALL be taken out of the
+shown result.
+
+#### Scenario: Move to the Recycle Bin
+- **WHEN** the user asks to move the selected entry to the Recycle Bin and confirms
+- **THEN** the entry is moved to the Recycle Bin
+- **AND** it disappears from the treemap and the list, and the sizes and counts above it are reduced
+
+#### Scenario: Delete permanently
+- **WHEN** the user asks to delete the selected entry permanently and confirms
+- **THEN** the entry is deleted without going to the Recycle Bin
+- **AND** the question asked beforehand said that this cannot be undone
+
+#### Scenario: User does not confirm
+- **WHEN** the user closes the question without confirming
+- **THEN** nothing on the volume and nothing in the result changes
+
+#### Scenario: Deleting from a saved scan
+- **WHEN** the user asks to delete an entry of a result that is marked as saved
+- **THEN** the question also says when the scan was made and that the entry may have changed since
+
+#### Scenario: Deletion fails or is incomplete
+- **WHEN** the entry cannot be deleted, or only part of a directory could be deleted
+- **THEN** the application shows the path and the reason and advises scanning again
+- **AND** the entry stays in the shown result
+
+#### Scenario: Entries that cannot be deleted from here
+- **WHEN** the selected entry is the volume itself, a reparse point, or the placeholder for entries whose directory is unknown or anything in it
+- **THEN** the application does not offer to delete it

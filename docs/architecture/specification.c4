@@ -1,0 +1,30 @@
+specification {
+  element person {
+    style {
+      shape person
+      color gray
+    }
+  }
+  element softwareSystem
+  element externalSystem {
+    style {
+      color muted
+    }
+  }
+  element desktopApp {
+    style {
+      color green
+    }
+  }
+  element executable {
+    style {
+      color amber
+    }
+  }
+  element library {
+    style {
+      color gray
+    }
+  }
+  element component
+}
