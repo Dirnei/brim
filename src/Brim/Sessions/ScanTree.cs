@@ -20,6 +20,10 @@ internal sealed class ScanTree
     /// <summary>Per directory, how many of its children were removed; those sit at the end of its range.</summary>
     private int[]? _removedChildren;
 
+    /// <summary>Per node, how many files and directories it stands for when it sums up smaller ones; null in a full tree.</summary>
+    private readonly int[]? _summarizedFiles;
+    private readonly int[]? _summarizedDirectories;
+
     internal ScanTree(
         int root,
         int orphanage,
@@ -34,8 +38,12 @@ internal sealed class ScanTree
         int fileCount,
         int directoryCount,
         int orphanCount,
-        int unreachableCount)
+        int unreachableCount,
+        int[]? summarizedFiles = null,
+        int[]? summarizedDirectories = null)
     {
+        _summarizedFiles = summarizedFiles;
+        _summarizedDirectories = summarizedDirectories;
         Root = root;
         Orphanage = orphanage;
         _allocatedBytes = allocatedBytes;
@@ -51,6 +59,28 @@ internal sealed class ScanTree
         OrphanCount = orphanCount;
         UnreachableCount = unreachableCount;
     }
+
+    /// <summary>
+    /// The arrays the tree consists of, for writing it to disk as it is. They must not be changed.
+    /// Entries that were removed are still in them; <see cref="ScanTreeThinning"/> gives a tree without those.
+    /// </summary>
+    internal ScanTreeArrays Arrays => new(
+        _allocatedBytes, _statedBytes, _parents, _flags, _nameStarts, _names, _childStarts, _children, _summarizedFiles, _summarizedDirectories);
+
+    /// <summary>Whether smaller entries were left out of this tree and are only present as sums.</summary>
+    public bool IsThinned => _summarizedFiles is not null;
+
+    /// <summary>
+    /// Whether the node is not an entry of the volume but stands for the smaller files and directories of
+    /// its directory that a thinned tree left out. It carries their sizes.
+    /// </summary>
+    public bool IsSummary(int node) => SummarizedFiles(node) + SummarizedDirectories(node) > 0;
+
+    /// <summary>Files a summary node stands for, in directories below it too. Zero for any other node.</summary>
+    public int SummarizedFiles(int node) => _summarizedFiles?[node] ?? 0;
+
+    /// <summary>Directories a summary node stands for, at any depth. Zero for any other node.</summary>
+    public int SummarizedDirectories(int node) => _summarizedDirectories?[node] ?? 0;
 
     /// <summary>Name shown for the node that collects entries whose directory was never reported.</summary>
     public const string OrphanageName = "[entries without a directory]";
@@ -111,7 +141,12 @@ internal sealed class ScanTree
         pending.Push(node);
         while (pending.TryPop(out var current))
         {
-            if (IsDirectory(current))
+            if (IsSummary(current))
+            {
+                FileCount -= SummarizedFiles(current);
+                DirectoryCount -= SummarizedDirectories(current);
+            }
+            else if (IsDirectory(current))
             {
                 DirectoryCount--;
                 foreach (var child in Children(current))
@@ -180,3 +215,20 @@ internal sealed class ScanTree
         return parts.Count == 1 ? parts[0] + Path.DirectorySeparatorChar : string.Join(Path.DirectorySeparatorChar, parts);
     }
 }
+
+/// <summary>What a <see cref="ScanTree"/> is made of. Every array is indexed by node number unless said otherwise.</summary>
+/// <param name="NameStarts">Where each node's name begins in <paramref name="Names"/>; one more entry than there are nodes.</param>
+/// <param name="ChildStarts">Where each node's children begin in <paramref name="Children"/>; one more entry than there are nodes.</param>
+/// <param name="SummarizedFiles">Per node, the files it sums up; null in a tree that leaves nothing out.</param>
+/// <param name="SummarizedDirectories">Per node, the directories it sums up; null in a tree that leaves nothing out.</param>
+internal readonly record struct ScanTreeArrays(
+    long[] AllocatedBytes,
+    long[] StatedBytes,
+    int[] Parents,
+    EntryFlags[] Flags,
+    int[] NameStarts,
+    char[] Names,
+    int[] ChildStarts,
+    int[] Children,
+    int[]? SummarizedFiles,
+    int[]? SummarizedDirectories);

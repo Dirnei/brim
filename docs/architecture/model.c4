@@ -63,7 +63,7 @@ model {
         technology 'ScanEventForwarder'
       }
       cache = component 'Scan cache' {
-        description 'Keeps the last finished scan of every volume on disk, in the scanner\'s stream format, to show it again'
+        description 'Keeps the last finished scan of every volume on disk: a thinned copy of the tree with small entries summed up, in compressed blocks that are read back in parallel'
         technology 'ScanCache'
       }
     }
@@ -129,8 +129,7 @@ model {
   brim.app.window -> brim.app.usage 'shows a result'
   brim.app.usage -> brim.app.tree 'reads'
   brim.app.window -> brim.app.cache 'saves and loads the last scan of a volume'
-  brim.app.cache -> brim.core.writer 'writes with'
-  brim.app.cache -> brim.core.reader 'reads with'
+  brim.app.cache -> brim.app.tree 'stores and restores as it is'
   brim.app.window -> brim.app.fileActions 'delete, recycle, show'
   brim.app.fileActions -> volume 'changes only what the user confirms'
 

@@ -67,7 +67,7 @@ public sealed class SavedScanAndRemovalTests : IDisposable
     [Fact]
     public void Saved_scan_comes_back_as_it_was()
     {
-        var cache = new ScanCache(_directory);
+        var cache = new ScanCache(_directory, smallestKeptBytes: 0);
         var result = Result();
 
         cache.Save(result);
@@ -78,6 +78,7 @@ public sealed class SavedScanAndRemovalTests : IDisposable
         Assert.Equal(result.Description, loaded.Description);
         Assert.Equal(result.Warnings, loaded.Warnings);
         Assert.Equal(result.TotalDuration, loaded.TotalDuration);
+        Assert.Equal(result.ScanDuration, loaded.ScanDuration);
         Assert.Equal(result.ScannedAt, loaded.ScannedAt);
         Assert.True(loaded.IsSaved);
         Assert.False(result.IsSaved);
@@ -87,7 +88,7 @@ public sealed class SavedScanAndRemovalTests : IDisposable
     [Fact]
     public void Saving_again_replaces_the_scan_saved_before()
     {
-        var cache = new ScanCache(_directory);
+        var cache = new ScanCache(_directory, smallestKeptBytes: 0);
         cache.Save(Result());
 
         var smaller = new ScanTreeBuilder();
@@ -99,10 +100,75 @@ public sealed class SavedScanAndRemovalTests : IDisposable
         Assert.Equal([cache.PathFor("C:")], System.IO.Directory.GetFiles(_directory));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(64)]
+    public void Saved_scan_comes_back_when_its_arrays_span_many_blocks(int blockLength)
+    {
+        var cache = new ScanCache(_directory, blockLength, smallestKeptBytes: 0);
+        var result = Result();
+
+        cache.Save(result);
+        var loaded = cache.Load("C:");
+
+        Assert.NotNull(loaded);
+        Assert.Equal(Describe(result.Tree), Describe(loaded.Tree));
+        Assert.Equal(result.Warnings, loaded.Warnings);
+
+        // The block length is the file's own; a cache set up differently still reads it.
+        Assert.Equal(Describe(result.Tree), Describe(new ScanCache(_directory, smallestKeptBytes: 0).Load("C:")!.Tree));
+    }
+
+    [Fact]
+    public void Scan_saved_after_entries_were_removed_comes_back_without_them()
+    {
+        var cache = new ScanCache(_directory, smallestKeptBytes: 0);
+        var result = Result();
+        result.Tree.Remove(Find(result.Tree, "alice"));
+
+        cache.Save(result);
+        var loaded = cache.Load("C:")!;
+
+        Assert.Equal(Describe(result.Tree), Describe(loaded.Tree));
+        Assert.Equal((result.Tree.FileCount, result.Tree.DirectoryCount), (loaded.Tree.FileCount, loaded.Tree.DirectoryCount));
+        Assert.DoesNotContain(Describe(loaded.Tree), line => line.Contains("alice"));
+
+        // What was read back can be changed further.
+        loaded.Tree.Remove(Find(loaded.Tree, "bob"));
+        Assert.Empty(loaded.Tree.Children(Find(loaded.Tree, "Users")).ToArray());
+    }
+
+    [Fact]
+    public void A_file_of_another_format_version_or_with_indexes_out_of_range_gives_no_scan()
+    {
+        var cache = new ScanCache(_directory, smallestKeptBytes: 0);
+        var path = cache.PathFor("C:");
+        cache.Save(Result());
+        var bytes = System.IO.File.ReadAllBytes(path);
+
+        // The version follows the eight bytes that say what the file is.
+        var newer = (byte[])bytes.Clone();
+        newer[8]++;
+        System.IO.File.WriteAllBytes(path, newer);
+        Assert.Null(cache.Load("C:"));
+
+        // A tree whose root lies outside it: the number is stored right after the warnings.
+        var result = Result() with { Warnings = [] };
+        cache.Save(result);
+        bytes = System.IO.File.ReadAllBytes(path);
+        var rootAt = FirstIndexOf(bytes, BitConverter.GetBytes(result.Tree.Root).Concat(BitConverter.GetBytes(result.Tree.Orphanage)).ToArray());
+        BitConverter.GetBytes(1_000_000).CopyTo(bytes, rootAt);
+        System.IO.File.WriteAllBytes(path, bytes);
+        Assert.Null(cache.Load("C:"));
+    }
+
+    private static int FirstIndexOf(byte[] bytes, byte[] pattern) => bytes.AsSpan().IndexOf(pattern);
+
     [Fact]
     public void Each_volume_keeps_its_own_saved_scan()
     {
-        var cache = new ScanCache(_directory);
+        var cache = new ScanCache(_directory, smallestKeptBytes: 0);
         var other = new ScanTreeBuilder();
         other.Add(1, 1, Directory, 0, 0, ".");
         other.Add(2, 1, File, 10, 10, "only.txt");
@@ -126,7 +192,7 @@ public sealed class SavedScanAndRemovalTests : IDisposable
     [Fact]
     public void A_volume_is_the_same_however_it_is_spelled()
     {
-        var cache = new ScanCache(_directory);
+        var cache = new ScanCache(_directory, smallestKeptBytes: 0);
         cache.Save(Result());
 
         Assert.NotNull(cache.Load("c:"));
@@ -139,7 +205,7 @@ public sealed class SavedScanAndRemovalTests : IDisposable
     [Fact]
     public void The_latest_saved_scan_is_the_one_scanned_last()
     {
-        var cache = new ScanCache(_directory);
+        var cache = new ScanCache(_directory, smallestKeptBytes: 0);
         Assert.Null(cache.LoadLatest());
 
         var onD = Result() with { Description = new ScanDescription("D:", 500, 10, ScanStrategy.FileTable, false) };
@@ -157,7 +223,7 @@ public sealed class SavedScanAndRemovalTests : IDisposable
     [Fact]
     public void Nothing_saved_or_a_damaged_file_gives_no_scan()
     {
-        var cache = new ScanCache(_directory);
+        var cache = new ScanCache(_directory, smallestKeptBytes: 0);
         var path = cache.PathFor("C:");
         Assert.Null(cache.Load("C:"));
         Assert.Null(cache.LoadLatest());

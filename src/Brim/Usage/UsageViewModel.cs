@@ -76,10 +76,14 @@ internal sealed class UsageViewModel
     /// <summary>An entry was removed; sizes and counts are different now.</summary>
     public event Action? TreeChanged;
 
-    /// <summary>Whether an entry can be deleted from here: not the volume itself, not a placeholder, not a link to elsewhere.</summary>
+    /// <summary>
+    /// Whether an entry can be deleted from here: not the volume itself, not a placeholder, not a link to
+    /// elsewhere, and not a sum of smaller entries, which names nothing on the volume.
+    /// </summary>
     public bool CanDelete(int node) =>
         node >= 0
         && node != Tree.Root
+        && !Tree.IsSummary(node)
         && node != Tree.Orphanage
         && Tree.Parent(node) != Tree.Orphanage
         && (Tree.Flags(node) & EntryFlags.ReparsePoint) == 0;

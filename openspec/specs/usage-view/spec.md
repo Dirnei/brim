@@ -173,6 +173,26 @@ marked as saved, with the time it was made.
 - **THEN** the application treats the volume as having no kept result
 - **AND** shows no error for it
 
+### Requirement: A saved scan sums up small entries
+A kept result MAY leave out entries below a fixed size and show them as one sum per
+directory instead. It SHALL keep the exact size of every directory it shows and the
+volume's counts of files and directories. Where the result is marked as saved, the mark
+SHALL tell on request that small entries are summed up and below which size.
+
+#### Scenario: Small entries of a saved scan are summed up
+- **WHEN** a kept result is shown whose directory held several files below the size limit
+- **THEN** that directory shows one entry that names how many smaller files it stands for and carries their combined size
+- **AND** the directory's own size, the volume total and the file and directory counts are the same as in the scan
+- **AND** pointing at the mark that shows the result as saved tells that files below the limit are summed up
+
+#### Scenario: A sum of smaller entries is not a file
+- **WHEN** the user selects an entry that sums up smaller files
+- **THEN** the application offers neither to delete it nor to show it in the file manager
+
+#### Scenario: A fresh scan is complete
+- **WHEN** a scan has just completed
+- **THEN** the result shows every entry one by one, however small
+
 ### Requirement: User can show an entry in the file manager
 The application SHALL let the user open the system's file manager at the selected file
 or directory.
