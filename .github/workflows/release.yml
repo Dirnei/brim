@@ -1,0 +1,77 @@
+name: Release
+
+# Every push to the default branch lets release-please open or update the release pull request.
+# Merging that pull request creates the tag and the GitHub release; the Windows build is then
+# attached to it.
+on:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+
+  windows:
+    name: Windows build
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created }}
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Test
+        run: dotnet test Brim.slnx -c Release
+
+      # The app: one self-contained file, so no .NET runtime has to be installed.
+      - name: Publish the app
+        run: >
+          dotnet publish src/Brim -c Release -r win-x64 --self-contained
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=none
+          -o publish
+
+      # The scanner: Native AOT. Published second, into the same folder, where the app looks for it.
+      - name: Publish the scanner
+        run: dotnet publish src/Brim.Scanner -c Release -r win-x64 -p:DebugType=none -o publish
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          $files = 'publish/Brim.exe', 'publish/Brim.Scanner.exe'
+          foreach ($file in $files) {
+            if (-not (Test-Path $file)) { throw "$file was not published." }
+          }
+          & publish/Brim.Scanner.exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'The published scanner does not run.' }
+          Compress-Archive -Path $files -DestinationPath "Brim-$env:VERSION-win-x64.zip"
+
+      - name: Attach to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload $env:TAG "Brim-$env:VERSION-win-x64.zip" --clobber

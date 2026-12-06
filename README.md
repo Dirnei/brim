@@ -1,13 +1,9 @@
-<p align="center">
-  <img src="docs/logo/brim-logo.svg" alt="Brim" width="320">
-</p>
+<img src="docs/logo/brim-logo.svg" alt="Brim" width="320">
 
 Brim shows what fills a disk. It scans a volume and draws the result as a treemap next
 to a directory list. On NTFS it reads the file table directly instead of walking the
 directories, which brings a scan of millions of files down to seconds. Measured figures
 are in [docs/benchmarks.md](docs/benchmarks.md).
-
-Windows 10 and 11 are supported today. Linux, macOS and scanning over SSH are planned.
 
 ## The scanner never changes the volume it scans
 
@@ -68,13 +64,10 @@ npx likec4 validate docs/architecture
 npx likec4 build docs/architecture -o artifacts/architecture
 ```
 
-The views:
+## Licence
 
-| View | Shows |
-|---|---|
-| System context | The user, Brim, Windows and the scanned volume |
-| The three projects | The app, the scanner process and the library both load |
-| Inside the app | Window, scan sessions, launcher, ingest, tree, cache |
-| Inside Brim.Core | Scan strategies and the stream writer and reader |
-| Scan with administrator rights | The message flow when the rights prompt is approved |
-| Rights declined, fallback | The message flow when it is declined |
+Brim is free software under the [GNU General Public License, version 3](LICENSE) or,
+at your option, any later version. Copyright (C) 2026 Christian Dirnhofer.
+
+Brim comes with no warranty. If you pass on a changed version, you must pass on its
+source under the same licence.
