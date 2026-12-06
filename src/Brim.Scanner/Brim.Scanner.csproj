@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsAotCompatible>true</IsAotCompatible>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!--
+    Native AOT only when publishing. The compiler pack follows the runtime patch version, and the
+    patch bundled with an older SDK can carry a known vulnerability (NU1903). Publishing pins a
+    patched runtime; ordinary builds use whatever runtime is installed.
+  -->
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <PublishAot>true</PublishAot>
+    <RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Brim.Core\Brim.Core.csproj" />
+  </ItemGroup>
+
+</Project>

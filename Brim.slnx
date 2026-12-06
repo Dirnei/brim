@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Brim.Core.Tests/Brim.Core.Tests.csproj" />
+    <Project Path="src/Brim.Core/Brim.Core.csproj" />
+    <Project Path="src/Brim.Scanner.Tests/Brim.Scanner.Tests.csproj" />
+    <Project Path="src/Brim.Scanner/Brim.Scanner.csproj" />
+    <Project Path="src/Brim.Tests/Brim.Tests.csproj" />
+    <Project Path="src/Brim/Brim.csproj" />
+  </Folder>
+</Solution>

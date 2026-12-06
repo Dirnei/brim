@@ -1,0 +1,33 @@
+schema: spec-driven
+
+context: |
+  Disk-usage analyzer (WinDirStat-like). The primary goal is to be the
+  fastest tool of its kind; scan speed outranks convenience when they conflict.
+  Target platforms: Windows first, then Linux and macOS. Designs must not
+  block cross-platform support or scanning a remote host over SSH.
+  Tech stack: .NET / C#. Akka.NET and Akka.Streams are wanted as a showcase,
+  but only where they are a real fit; never in a way that slows the scan.
+  The app uses the Akka.NET 1.6 line with Akka.Hosting on the generic host.
+  Akka 1.6 supports Native AOT; do not add dependencies to the app that
+  rule out publishing it as Native AOT later.
+  Architecture is documented with LikeC4; changes that alter the
+  architecture must update the LikeC4 model.
+
+  Project layout:
+  - All source lives in src/. Three projects: Brim (the app: UI and
+    Akka), Brim.Core (scan logic and the scanner protocol), Brim.Scanner
+    (thin executable around Brim.Core, run as a separate process).
+  - Brim.Core and Brim.Scanner reference no Akka and no UI framework.
+  - Each test project is a sibling of the project it tests: src/X and
+    src/X.Tests. There is no separate tests/ tree.
+  - Inside a project, folders and namespaces are vertical slices (features);
+    everything a feature needs lives together.
+  - Names follow Microsoft conventions: PascalCase, named for what the thing
+    is or does. No layer or catch-all names such as Common, Shared, Domain,
+    Application, Infrastructure, Helpers, Utils, Services, Managers.
+    Brim.Core is the one agreed exception.
+
+rules:
+  proposal:
+    - State what is out of scope
+    - Mark unverified performance claims as estimates
