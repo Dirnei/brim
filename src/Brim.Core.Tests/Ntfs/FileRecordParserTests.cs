@@ -109,6 +109,45 @@ public class FileRecordParserTests
     }
 
     [Fact]
+    public void Says_so_when_a_record_that_occupies_space_has_no_name()
+    {
+        var nameless = new FileRecordBuilder().Outside(Data, dataSize: 40_000, runs: [(10, 9000)]).Build();
+
+        var result = ParseBlock(nameless);
+
+        Assert.Equal(0, result.Entries.Count);
+        Assert.Equal(
+            new ScanWarning("file-table record 100", $"it has no name; {10 * ClusterLength} bytes are not shown"),
+            Assert.Single(result.Warnings));
+    }
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(23)]
+    public void Says_nothing_about_the_nameless_records_the_filesystem_keeps_to_itself(long recordNumber)
+    {
+        var nameless = new FileRecordBuilder().Outside(Data, dataSize: 40_000, runs: [(10, 9000)]).Build();
+        var result = new ParsedBlock();
+
+        FileRecordParser.Parse(nameless.ToArray(), recordNumber, FileRecordBuilder.RecordLength, ClusterLength, result);
+
+        Assert.Equal((0, 0), (result.Entries.Count, result.Warnings.Count));
+    }
+
+    [Theory]
+    [InlineData(15)]
+    [InlineData(24)]
+    public void Still_says_so_for_nameless_records_next_to_the_reserved_ones(long recordNumber)
+    {
+        var nameless = new FileRecordBuilder().Outside(Data, dataSize: 40_000, runs: [(10, 9000)]).Build();
+        var result = new ParsedBlock();
+
+        FileRecordParser.Parse(nameless.ToArray(), recordNumber, FileRecordBuilder.RecordLength, ClusterLength, result);
+
+        Assert.Equal(FileRecordParser.Subject(recordNumber), Assert.Single(result.Warnings).Subject);
+    }
+
+    [Fact]
     public void Reports_a_file_stored_outside_the_record_with_the_clusters_it_occupies()
     {
         var file = new FileRecordBuilder()

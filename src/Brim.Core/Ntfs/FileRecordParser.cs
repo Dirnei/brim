@@ -130,7 +130,9 @@ internal static class FileRecordParser
 
         if (entries.Count == firstEntry)
         {
-            if (allocatedBytes > 0)
+            // A record without a name cannot be shown anywhere. That is worth saying for a file that
+            // lost its name, but not for the records the filesystem keeps to itself, which never have one.
+            if (allocatedBytes > 0 && !IsReservedForTheFileSystem(recordNumber))
             {
                 result.Warnings.Add(new ScanWarning(Subject(recordNumber), $"it has no name; {allocatedBytes} bytes are not shown"));
             }
@@ -148,6 +150,12 @@ internal static class FileRecordParser
             entries.At(index).Flags = flags | EntryFlags.Link;
         }
     }
+
+    /// <summary>
+    /// Records 16 to 23 are set aside for the filesystem's own future use. They may hold data, but they
+    /// are not files of anyone's.
+    /// </summary>
+    private static bool IsReservedForTheFileSystem(long recordNumber) => recordNumber is >= 16 and <= 23;
 
     public static string Subject(long recordNumber) => $"file-table record {recordNumber}";
 
