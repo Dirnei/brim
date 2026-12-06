@@ -40,8 +40,9 @@ internal sealed class MainWindow : Window
 
     private readonly ComboBox _volumes = new()
     {
-        MinWidth = 340,
+        MinWidth = 440,
         VerticalAlignment = VerticalAlignment.Center,
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
         FontFamily = Palette.Figures,
         CornerRadius = new CornerRadius(3),
     };
@@ -172,6 +173,13 @@ internal sealed class MainWindow : Window
         };
         _cancel.Click += (_, _) => _session?.Tell(ScanSessionActor.Cancel.Instance);
         _skipped.Click += (_, _) => ShowWarnings();
+
+        // Every line of the volume list has the same columns, so the lines must be as wide as the list.
+        _volumes.ItemTemplate = new FuncDataTemplate<VolumeItem>((volume, _) => volume is null ? null : BuildVolume(volume));
+        _volumes.Styles.Add(new Style(item => item.OfType<ComboBoxItem>())
+        {
+            Setters = { new Setter(ComboBoxItem.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch) },
+        });
         _volumes.SelectionChanged += async (_, _) =>
         {
             // Choosing another volume shows what is known of it. A running scan is left alone.
@@ -228,7 +236,7 @@ internal sealed class MainWindow : Window
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
-            Children = { wordmark, _volumes, _scan, _cancel },
+            Children = { BuildMark(26), wordmark, _volumes, _scan, _cancel },
         };
         var header = new DockPanel { Background = Palette.Ink, LastChildFill = true };
         var headerRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(16, 10) };
@@ -447,6 +455,53 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>A button in the app's own colours, in every state.</summary>
+    /// <summary>
+    /// The logo's mark, drawn as shapes so it stays sharp at any size: a vessel filled with the tiles of a
+    /// treemap, one of them over the brim. The same drawing as docs/logo/brim-mark.svg, in its colours for a
+    /// dark ground.
+    /// </summary>
+    private static Control BuildMark(double size)
+    {
+        var mark = new Canvas { Width = 128, Height = 128 };
+        Tile(30, 22, 36, 40, "#0D9488");
+        Tile(70, 8, 28, 38, "#F97316");
+        Tile(70, 50, 28, 12, "#5EEAD4");
+        Tile(30, 66, 20, 20, "#14B8A6");
+        Tile(54, 66, 26, 20, "#2DD4BF");
+        Tile(84, 66, 14, 20, "#0F766E");
+        mark.Children.Add(new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse("M 20,24 V 80 A 16,16 0 0 0 36,96 H 92 A 16,16 0 0 0 108,80 V 24"),
+            Stroke = Palette.OnInk,
+            StrokeThickness = 10,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+        });
+
+        return new Viewbox
+        {
+            Width = size,
+            Height = size,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = mark,
+        };
+
+        void Tile(double left, double top, double width, double height, string colour)
+        {
+            var tile = new Avalonia.Controls.Shapes.Rectangle
+            {
+                Width = width,
+                Height = height,
+                RadiusX = 3,
+                RadiusY = 3,
+                Fill = new SolidColorBrush(Color.Parse(colour)).ToImmutable(),
+            };
+            Canvas.SetLeft(tile, left);
+            Canvas.SetTop(tile, top);
+            mark.Children.Add(tile);
+        }
+    }
+
     private static Button ActionButton(string text, IBrush background, IBrush foreground, string hover)
     {
         var over = new SolidColorBrush(Color.Parse(hover)).ToImmutable();
@@ -519,6 +574,17 @@ internal sealed class MainWindow : Window
         }
     }
 
+    /// <summary>What a volume without a label of its own is called, as the system's file manager does.</summary>
+    private static string NameWithoutLabel(DriveType type) => type switch
+    {
+        DriveType.Fixed => "Local Disk",
+        DriveType.Removable => "Removable Disk",
+        DriveType.Network => "Network Drive",
+        DriveType.CDRom => "CD Drive",
+        DriveType.Ram => "RAM Disk",
+        _ => "",
+    };
+
     private void ListVolumes()
     {
         var items = new List<VolumeItem>();
@@ -531,11 +597,12 @@ internal sealed class MainWindow : Window
                     continue;
                 }
 
-                var name = drive.Name.TrimEnd('\\', '/');
-                var label = string.IsNullOrWhiteSpace(drive.VolumeLabel) ? "" : $"  {drive.VolumeLabel}";
                 items.Add(new VolumeItem(
-                    name,
-                    $"{name}{label}    {ByteSize.Format(drive.TotalSize)}, {ByteSize.Format(drive.TotalFreeSpace)} free    {drive.DriveFormat}"));
+                    drive.Name.TrimEnd('\\', '/'),
+                    string.IsNullOrWhiteSpace(drive.VolumeLabel) ? NameWithoutLabel(drive.DriveType) : drive.VolumeLabel,
+                    drive.TotalSize,
+                    drive.TotalFreeSpace,
+                    drive.DriveFormat));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -675,7 +742,7 @@ internal sealed class MainWindow : Window
         }
 
         ShowUsage(new UsageViewModel(saved));
-        _status.Text = $"Saved scan of {saved.Description.Volume} from {saved.ScannedAt:g}. Press F5 to scan again.";
+        _status.Text = "";
     }
 
     /// <summary>Makes the volume list show a volume, without that counting as the user's choice.</summary>
@@ -732,16 +799,20 @@ internal sealed class MainWindow : Window
             }
 
             var canDelete = usage.CanDelete(usage.Selected);
-            show.IsEnabled = usage.Selected != usage.Tree.Orphanage;
+            show.IsEnabled = CanShowInFileManager(usage, usage.Selected);
             recycle.IsEnabled = canDelete && FileActions.CanMoveToRecycleBin;
             delete.IsEnabled = canDelete;
         };
         return menu;
     }
 
+    /// <summary>Whether the entry is something on the volume, not a node the app made up to hold or sum up others.</summary>
+    private static bool CanShowInFileManager(UsageViewModel usage, int node) =>
+        node != usage.Tree.Orphanage && !usage.Tree.IsSummary(node);
+
     private void ShowSelectedInFileManager()
     {
-        if (_usage is { Selected: >= 0 } usage && usage.Selected != usage.Tree.Orphanage
+        if (_usage is { Selected: >= 0 } usage && CanShowInFileManager(usage, usage.Selected)
             && FileActions.ShowInFileManager(usage.PathOf(usage.Selected)) is { } problem)
         {
             ShowProblem($"File Explorer could not be opened for {usage.PathOf(usage.Selected)}: {problem}");
@@ -870,6 +941,23 @@ internal sealed class MainWindow : Window
         Figure(
             usage.Result.IsSaved ? usage.Result.ScannedAt.ToString("g") : usage.Result.TotalDuration.TotalSeconds.ToString("F1") + " s",
             description.Strategy == ScanStrategy.FileTable ? "read from the file table" : "by walking the directories, sizes approximate");
+        if (usage.Result.IsSaved)
+        {
+            // A mark that is hard to miss: this is not a scan just made; what that means is a pointer's rest away.
+            var cached = new Border
+            {
+                Background = Palette.Orange,
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(7, 2),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = "cached", FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Palette.Ink },
+            };
+            ToolTip.SetTip(cached, tree.IsThinned
+                ? $"Saved scan from {usage.Result.ScannedAt:g}. Files under {ByteSize.Format(_cache.SmallestKeptBytes)} are summed up per directory. Press F5 to scan again."
+                : $"Saved scan from {usage.Result.ScannedAt:g}. Press F5 to scan again.");
+            _summary.Children.Add(cached);
+        }
+
         ToolTip.SetTip(_summary, usage.Summarize());
 
         void Figure(string value, string caption)
@@ -982,14 +1070,22 @@ internal sealed class MainWindow : Window
         var isDirectory = tree.IsDirectory(row.Node);
         var canOpen = isDirectory && !tree.Children(row.Node).IsEmpty;
 
-        var toggle = new TextBlock
+        // The whole square is the target, not just the small triangle drawn in it.
+        var toggle = new Border
         {
-            Text = canOpen ? (row.IsExpanded ? "\u25BE" : "\u25B8") : "",
-            Width = 18,
-            Foreground = Palette.Graphite,
-            TextAlignment = TextAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
+            Width = 26,
+            Background = Brushes.Transparent,
+            VerticalAlignment = VerticalAlignment.Stretch,
             Cursor = canOpen ? new Cursor(StandardCursorType.Hand) : null,
+            Child = new TextBlock
+            {
+                Text = canOpen ? (row.IsExpanded ? "▾" : "▸") : "",
+                FontSize = 17,
+                Foreground = Palette.Ink,
+                TextAlignment = TextAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
         };
         if (canOpen)
         {
@@ -1095,8 +1191,79 @@ internal sealed class MainWindow : Window
         _problem.IsVisible = true;
     }
 
-    private sealed record VolumeItem(string Name, string Text)
+    /// <summary>
+    /// One line of the volume list: name and label on the left, then how full the volume is as a bar and
+    /// in figures, and the filesystem at the right edge. The columns have fixed widths, so they line up
+    /// from line to line.
+    /// </summary>
+    private static Control BuildVolume(VolumeItem volume)
     {
-        public override string ToString() => Text;
+        const double barWidth = 56;
+        var used = volume.TotalBytes > 0 ? Math.Clamp(1 - (double)volume.FreeBytes / volume.TotalBytes, 0, 1) : 0;
+
+        var name = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Children =
+            {
+                new TextBlock { Text = volume.Name, FontFamily = Palette.Figures, FontSize = 13.5, FontWeight = FontWeight.SemiBold, Foreground = Palette.Ink, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = volume.Label, FontSize = 12.5, Foreground = Palette.Ink, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center },
+            },
+        };
+
+        // Nearly full is what this app is for: such a volume stands out.
+        var bar = new Border
+        {
+            Width = barWidth,
+            Height = 6,
+            CornerRadius = new CornerRadius(3),
+            Background = Palette.Rule,
+            ClipToBounds = true,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Child = new Border
+            {
+                Width = Math.Max(used > 0 ? 2 : 0, Math.Round(barWidth * used)),
+                CornerRadius = new CornerRadius(3),
+                Background = used >= 0.9 ? Palette.Orange : Palette.Mint,
+                HorizontalAlignment = HorizontalAlignment.Left,
+            },
+        };
+        var free = new TextBlock
+        {
+            Text = $"{ByteSize.Format(volume.FreeBytes)} free of {ByteSize.Format(volume.TotalBytes)}",
+            FontFamily = Palette.Figures,
+            FontSize = 12,
+            Foreground = Palette.Ink,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var format = new TextBlock
+        {
+            Text = volume.Format,
+            FontFamily = Palette.Figures,
+            FontSize = 11.5,
+            Foreground = Palette.Ink,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,64,150,54") };
+        Grid.SetColumn(bar, 1);
+        Grid.SetColumn(free, 2);
+        Grid.SetColumn(format, 3);
+        line.Children.Add(name);
+        line.Children.Add(bar);
+        line.Children.Add(free);
+        line.Children.Add(format);
+        ToolTip.SetTip(line, $"{volume}: {used:P0} in use");
+        return line;
+    }
+
+    private sealed record VolumeItem(string Name, string Label, long TotalBytes, long FreeBytes, string Format)
+    {
+        /// <summary>What screen readers and typing a letter in the list go by.</summary>
+        public override string ToString() => Label.Length > 0 ? $"{Name} {Label}" : Name;
     }
 }

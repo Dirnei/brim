@@ -21,7 +21,7 @@ internal static class Palette
     public static readonly IBrush Ink = new SolidColorBrush(InkColor).ToImmutable();
 
     /// <summary>Secondary text.</summary>
-    public static readonly IBrush Graphite = new SolidColorBrush(Color.Parse("#62686E")).ToImmutable();
+    public static readonly IBrush Graphite = new SolidColorBrush(Color.Parse("#4F555B")).ToImmutable();
 
     /// <summary>Hairlines between areas.</summary>
     public static readonly IBrush Rule = new SolidColorBrush(Color.Parse("#CCCFD2")).ToImmutable();
