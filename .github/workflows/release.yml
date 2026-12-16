@@ -75,3 +75,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload $env:TAG "Brim-$env:VERSION-win-x64.zip" --clobber
+
+  # Rebuild the website once the ZIP is attached, so its download button names the new version.
+  website:
+    needs: windows
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

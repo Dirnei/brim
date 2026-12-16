@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="t">
+  <title id="t">Brim</title>
+  <defs>
+    <clipPath id="inside">
+      <rect x="30" y="0" width="68" height="86" rx="6"/>
+    </clipPath>
+  </defs>
+  <!-- app icon: the mark on its own gray tile, so it reads on light and dark taskbars -->
+  <rect width="128" height="128" rx="28" fill="#33383d"/>
+  <g transform="translate(64 64) scale(0.9) translate(-64 -54.5)">
+    <g clip-path="url(#inside)">
+      <rect x="30" y="22" width="36" height="40" rx="3" fill="#0d9488"/>
+      <rect x="70" y="8" width="28" height="38" rx="3" fill="#f97316"/>
+      <rect x="70" y="50" width="28" height="12" rx="3" fill="#5eead4"/>
+      <rect x="30" y="66" width="20" height="20" rx="3" fill="#115e59"/>
+      <rect x="54" y="66" width="26" height="20" rx="3" fill="#2dd4bf"/>
+      <rect x="84" y="66" width="14" height="20" rx="3" fill="#0f766e"/>
+    </g>
+    <path d="M20 24V80a16 16 0 0 0 16 16H92a16 16 0 0 0 16-16V24"
+          fill="none" stroke="#f1f5f9" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

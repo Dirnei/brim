@@ -1,0 +1,46 @@
+name: Website
+
+# Builds the site in site/ and publishes it to GitHub Pages. It runs when the site or the docs it
+# renders change, and after every release (called from release.yml), so the download button
+# points at the new build.
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - site/**
+      - docs/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Builds the Astro site and the LikeC4 architecture diagrams, then uploads both.
+      - uses: withastro/action@v6
+        with:
+          path: site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

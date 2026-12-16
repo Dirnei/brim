@@ -1,0 +1,104 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+  </head>
+  <body>
+    <header class="site-header wrap">
+      <a class="home" href={base}>
+        <img src={`${base}brim-logo.svg`} alt="Brim" width="112" height="39" />
+      </a>
+      <nav aria-label="Site">
+        <a href={`${base}docs/benchmarks/`}>Benchmarks</a>
+        <a href={`${base}architecture/`}>Architecture</a>
+        <a href="https://github.com/Dirnei/brim">Source</a>
+      </nav>
+    </header>
+    <slot />
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>
+          Brim is free software under the{' '}
+          <a href="https://github.com/Dirnei/brim/blob/master/LICENSE">GNU General Public License, version 3</a>{' '}
+          or later. It comes with no warranty.
+        </p>
+        <nav aria-label="More">
+          <a href="https://github.com/Dirnei/brim">Source code</a>
+          <a href="https://github.com/Dirnei/brim/releases">All releases</a>
+          <a href={`${base}docs/benchmarks/`}>Benchmarks</a>
+          <a href={`${base}docs/protocol/`}>Scanner protocol</a>
+          <a href={`${base}architecture/`}>Architecture</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .site-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    flex-wrap: wrap;
+    padding-block: 1.5rem;
+  }
+  .home {
+    display: block;
+    line-height: 0;
+  }
+  .site-header nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+  }
+  .site-header nav a {
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .site-header nav a:hover {
+    text-decoration: underline;
+  }
+  .site-footer {
+    margin-top: 6rem;
+    padding-block: 2.5rem 3rem;
+    border-top: 1px solid var(--rule);
+    font-size: 1rem;
+    color: var(--muted);
+  }
+  .site-footer .wrap {
+    display: grid;
+    gap: 1rem;
+  }
+  .site-footer p {
+    max-width: var(--measure);
+  }
+  .site-footer nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+  }
+</style>

@@ -1,0 +1,166 @@
+---
+// The logo's vessel, drawn large and filled with a real treemap layout of an example drive.
+// One tile rises over the brim, as in the mark.
+import { squarify, inset, type Node, type Placed } from '../lib/treemap';
+
+interface Leaf {
+  name: string;
+  size: number;
+  fill: string;
+  ink: string;
+}
+
+const dark = '#f1f5f9';
+const deep = '#134e4a';
+const drive: (Node & { fills?: string[]; fill?: string })[] = [
+  {
+    name: 'Users', size: 0, fills: ['#0d9488', '#0f766e', '#14b8a6', '#2dd4bf', '#0d9488'],
+    children: [
+      { name: 'Videos', size: 160 },
+      { name: 'AppData', size: 120 },
+      { name: 'Downloads', size: 95 },
+      { name: 'Pictures', size: 55 },
+      { name: 'Documents', size: 40 },
+    ],
+  },
+  {
+    name: 'Games', size: 0, fills: ['#115e59', '#0f766e'],
+    children: [
+      { name: 'SteamLibrary', size: 210 },
+      { name: 'Epic Games', size: 70 },
+    ],
+  },
+  { name: 'Program Files', size: 60, fill: '#5eead4' },
+  { name: 'Windows', size: 34, fill: '#134e4a' },
+  { name: 'Program Files (x86)', size: 28, fill: '#99f6e4' },
+  { name: 'hiberfil.sys', size: 26, fill: '#0f766e' },
+  { name: 'pagefile.sys', size: 24, fill: '#115e59' },
+  { name: 'ProgramData', size: 16, fill: '#2dd4bf' },
+];
+for (const group of drive) {
+  if (group.children) group.size = group.children.reduce((sum, c) => sum + c.size, 0);
+}
+
+const light = new Set(['#5eead4', '#99f6e4', '#2dd4bf', '#14b8a6']);
+const area = { x: 60, y: 84, w: 400, h: 336 };
+const leaves: Placed<Leaf>[] = [];
+for (const group of squarify(drive, (g) => g.size, area)) {
+  const g = group.item;
+  if (!g.children) {
+    leaves.push({ ...group, item: { name: g.name, size: g.size, fill: g.fill!, ink: light.has(g.fill!) ? deep : dark } });
+    continue;
+  }
+  const sorted = [...g.children].sort((a, b) => b.size - a.size);
+  for (const child of squarify(sorted, (c) => c.size, inset(group, 2))) {
+    const fill = g.fills![sorted.indexOf(child.item)];
+    leaves.push({ ...child, item: { ...child.item, fill, ink: light.has(fill) ? deep : dark } });
+  }
+}
+
+// The tile in the top right corner overflows.
+const overflow = leaves.reduce((best, t) => (t.y <= best.y + 1 && t.x + t.w >= best.x + best.w - 1 ? t : best));
+const rise = 64;
+
+const tiles = leaves
+  .map((t) => ({ ...inset(t, 2), item: t.item, over: t === overflow }))
+  // Fill from the bottom up when the page loads.
+  .sort((a, b) => b.y + b.h - (a.y + a.h))
+  .map((t, i) => ({ ...t, order: i }));
+---
+
+<figure class="vessel">
+  <svg viewBox="0 0 520 470" role="img" aria-labelledby="vessel-title">
+    <title id="vessel-title">A treemap of a 1 TB system drive, with the largest folders as the largest tiles, inside the Brim vessel.</title>
+    <defs>
+      <clipPath id="vessel-inside">
+        <rect x="60" y="0" width="400" height="420" rx="34" />
+      </clipPath>
+    </defs>
+    <g clip-path="url(#vessel-inside)">
+      {tiles.map((t) => {
+        const y = t.over ? t.y - rise : t.y;
+        const h = t.over ? t.h + rise : t.h;
+        const fill = t.over ? '#f97316' : t.item.fill;
+        const ink = t.over ? '#431407' : t.item.ink;
+        // Label a tile only when its name fits: about 8 units per character at this size.
+        const label = t.w - 20 >= t.item.name.length * 8 && h > 44;
+        return (
+          <g class:list={['tile', { over: t.over }]} style={`--i: ${t.order}`}>
+            <rect x={t.x} y={y} width={t.w} height={h} rx="7" fill={fill} />
+            {label && (
+              <text x={t.x + 10} y={y + 22} fill={ink}>
+                <tspan class="name">{t.item.name}</tspan>
+                <tspan class="size" x={t.x + 10} dy="17">{t.item.size} GB</tspan>
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </g>
+    <path class="rim" d="M40 70V392a48 48 0 0 0 48 48H432a48 48 0 0 0 48-48V70" />
+  </svg>
+  <figcaption>An example drive. In Brim, every tile is a folder or file, sized by the space it takes.</figcaption>
+</figure>
+
+<style>
+  .vessel {
+    margin: 0;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .rim {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 16;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  text {
+    font-family: var(--font-body);
+    pointer-events: none;
+  }
+  .name {
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .size {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.85;
+  }
+  figcaption {
+    margin-top: 0.75rem;
+    font-size: 0.875rem;
+    color: var(--muted);
+    max-width: 34ch;
+  }
+
+  /* One orchestrated moment: the vessel fills from the bottom, then one tile rises over the brim. */
+  @media (prefers-reduced-motion: no-preference) {
+    .tile {
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+      animation: settle 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+      animation-delay: calc(var(--i) * 45ms);
+    }
+    .tile.over {
+      animation: overflow 700ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+      animation-delay: calc(var(--i) * 45ms + 250ms);
+    }
+  }
+  @keyframes settle {
+    from {
+      opacity: 0;
+      transform: translateY(-36px);
+    }
+  }
+  @keyframes overflow {
+    from {
+      transform: scaleY(0.55);
+    }
+  }
+</style>

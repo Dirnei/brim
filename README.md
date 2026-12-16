@@ -64,6 +64,19 @@ npx likec4 validate docs/architecture
 npx likec4 build docs/architecture -o artifacts/architecture
 ```
 
+## Website
+
+The site at [dirnei.github.io/brim](https://dirnei.github.io/brim/) is built with
+[Astro](https://astro.build) from `site/`. It renders the benchmarks and the protocol from
+`docs/`, includes the architecture diagrams, and links the latest release. It is published by
+`.github/workflows/pages.yml`.
+
+```
+cd site
+npm ci
+npm run dev
+```
+
 ## Licence
 
 Brim is free software under the [GNU General Public License, version 3](LICENSE) or,

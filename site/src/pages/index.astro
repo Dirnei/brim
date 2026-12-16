@@ -1,0 +1,297 @@
+---
+import Base from '../layouts/Base.astro';
+import Vessel from '../components/Vessel.astro';
+import { latestRelease } from '../lib/release';
+
+const release = await latestRelease();
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+const released = release.date?.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const notes = release.version
+  ? `https://github.com/Dirnei/brim/releases/tag/v${release.version}`
+  : 'https://github.com/Dirnei/brim/releases';
+
+// From docs/benchmarks.md, "Results on C:": warm cache, 24 threads unless noted.
+const scans = [
+  { name: 'Brim, reading the file table', seconds: 3.5, brim: true },
+  { name: 'Folder walk, 24 threads', seconds: 15.8 },
+  { name: 'Folder walk, 1 thread', seconds: 51.6 },
+];
+const longest = Math.max(...scans.map((s) => s.seconds));
+---
+
+<Base
+  title="Brim: see what fills your Windows drive"
+  description="Brim scans a Windows drive in seconds and shows every folder as a treemap. It reads the NTFS file table directly and never changes the drive it scans."
+>
+  <main>
+    <section class="hero wrap">
+      <div class="pitch">
+        <h1>See what fills your drive.</h1>
+        <p class="lede">
+          Brim scans a Windows drive and shows every folder as a treemap next to a list sorted by size.
+          On NTFS it reads the file table directly, so a drive with millions of files takes seconds.
+        </p>
+        <div class="get">
+          <a class="download" href={release.url}>
+            {release.version ? `Download Brim ${release.version}` : 'Download Brim'}
+          </a>
+          <p class="facts">
+            For 64-bit Windows{release.sizeMb ? `, a ${release.sizeMb} MB ZIP` : ''}. Nothing to install.
+            {released && <><br />Released {released}. <a href={notes}>What's new</a></>}
+          </p>
+        </div>
+      </div>
+      <Vessel />
+    </section>
+
+    <section class="speed wrap" aria-labelledby="speed-title">
+      <div class="text">
+        <h2 id="speed-title">It reads the file table instead of every folder</h2>
+        <p>
+          Most disk tools ask Windows for the contents of one folder at a time. Brim reads the NTFS
+          master file table, where the drive already lists every file it holds, in large blocks.
+          In the app, the whole tree is ready about 4.5 seconds after the scan starts.
+        </p>
+      </div>
+      <figure class="chart">
+        <figcaption>
+          Seconds to scan a 1 TB system drive with 4.6 million files and folders
+        </figcaption>
+        <ul>
+          {scans.map((scan) => (
+            <li class:list={{ brim: scan.brim }} title={`${scan.name}: ${scan.seconds} s`}>
+              <span class="name">{scan.name}</span>
+              <span class="bar" style={`--share: ${scan.seconds / longest}`}>
+                <span class="value">{scan.seconds.toLocaleString('en-GB')} s</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p class="source">
+          Measured with the cache warm, on a Ryzen 9 5900X with a Samsung 980 PRO. The first scan after
+          other disk activity takes about 5 seconds. <a href={`${base}docs/benchmarks/`}>How this was measured</a>
+        </p>
+      </figure>
+    </section>
+
+    <section class="readonly wrap" aria-labelledby="readonly-title">
+      <h2 id="readonly-title">Brim only reads the drive it scans</h2>
+      <div class="columns">
+        <p>
+          The scanner opens the drive for reading only. A scan creates, changes or deletes nothing on it:
+          no file contents, no timestamps, no settings, and no temporary files, caches or logs of its own.
+        </p>
+        <div>
+          <p>Two things do write, and both happen in the app, not the scanner:</p>
+          <ul>
+            <li>
+              The app keeps the last scan of each drive in <code>%LOCALAPPDATA%\Brim</code>, so it can show it
+              again next time. If you scan the drive your profile is on, those files are on it.
+            </li>
+            <li>The app deletes a file, or moves it to the Recycle Bin, when you ask it to and confirm.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="start wrap" aria-labelledby="start-title">
+      <h2 id="start-title">Get started</h2>
+      <ol>
+        <li>
+          <h3>Extract the ZIP</h3>
+          <p>Keep <code>Brim.exe</code> and <code>Brim.Scanner.exe</code> in the same folder.</p>
+        </li>
+        <li>
+          <h3>Start Brim.exe</h3>
+          <p>
+            The build is not code-signed, so Windows SmartScreen may say it doesn't recognise the app.
+            Choose More info, then Run anyway.
+          </p>
+        </li>
+        <li>
+          <h3>Choose a drive</h3>
+          <p>
+            Brim runs without administrator rights. For an NTFS drive, Windows asks whether the scanner may
+            have them. Approve, and it reads the file table with exact sizes. Decline, and it walks the folders
+            instead: slower, and marked as approximate.
+          </p>
+        </li>
+      </ol>
+    </section>
+  </main>
+</Base>
+
+<style>
+  main {
+    display: grid;
+    gap: clamp(5rem, 10vw, 8rem);
+  }
+
+  /* Hero */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 3rem 4rem;
+    align-items: center;
+    padding-top: clamp(1.5rem, 5vw, 4rem);
+  }
+  h1 {
+    font-size: clamp(2.75rem, 7vw, 5.25rem);
+    font-stretch: 80%;
+    letter-spacing: -0.035em;
+    line-height: 0.98;
+  }
+  .lede {
+    margin-top: 1.5rem;
+    font-size: 1.25rem;
+    max-width: 34em;
+  }
+  .get {
+    margin-top: 2.5rem;
+  }
+  .download {
+    display: inline-block;
+    padding: 0.85rem 1.5rem;
+    border-radius: 10px;
+    background: var(--overflow);
+    color: var(--on-overflow);
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .download:hover {
+    background: #fb8a3c;
+  }
+  .facts {
+    margin-top: 1rem;
+    font-size: 1rem;
+    color: var(--muted);
+  }
+
+  h2 {
+    font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+    font-stretch: 85%;
+    max-width: 22ch;
+  }
+
+  /* Speed */
+  .speed {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 2.5rem 4rem;
+    align-items: start;
+  }
+  .speed .text p {
+    margin-top: 1.25rem;
+    max-width: var(--measure);
+  }
+  .chart {
+    margin: 0;
+    padding: 1.75rem;
+    background: var(--well);
+    border-radius: 14px;
+  }
+  .chart figcaption {
+    font-weight: 700;
+  }
+  .chart ul {
+    list-style: none;
+    margin: 1.5rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 1rem;
+  }
+  .chart .name {
+    display: block;
+    font-size: 1rem;
+  }
+  .chart .bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.3rem;
+  }
+  .chart .bar::before {
+    content: '';
+    display: block;
+    height: 1.1rem;
+    width: calc(var(--share) * (100% - 4.5rem));
+    min-width: 6px;
+    border-radius: 0 4px 4px 0;
+    background: var(--muted);
+  }
+  .chart .brim .bar::before {
+    background: var(--teal);
+  }
+  .chart .value {
+    font-variant-numeric: tabular-nums;
+    font-size: 1rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .chart .brim .name {
+    font-weight: 700;
+  }
+  .source {
+    margin-top: 1.5rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  /* Read-only */
+  .readonly .columns {
+    margin-top: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 4rem;
+  }
+  .readonly .columns > * {
+    max-width: var(--measure);
+  }
+  .readonly ul {
+    margin: 0.75rem 0 0;
+    padding-left: 1.25rem;
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  /* Get started: a real sequence, so it is numbered. */
+  .start ol {
+    list-style: none;
+    counter-reset: step;
+    margin: 2rem 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem 3rem;
+  }
+  .start li {
+    counter-increment: step;
+    border-top: 3px solid var(--teal);
+    padding-top: 1rem;
+  }
+  .start h3 {
+    font-size: 1.375rem;
+  }
+  .start h3::before {
+    content: counter(step) '. ';
+    color: var(--teal);
+  }
+  .start p {
+    margin-top: 0.6rem;
+  }
+
+  @media (max-width: 52rem) {
+    .hero,
+    .speed,
+    .readonly .columns,
+    .start ol {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hero :global(.vessel) {
+      max-width: 30rem;
+    }
+  }
+</style>
