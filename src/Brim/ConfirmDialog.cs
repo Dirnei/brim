@@ -27,10 +27,10 @@ internal sealed class ConfirmDialog : Window
             Content = confirm,
             Padding = new Thickness(16, 6),
             Background = isDangerous ? Palette.Failure : Palette.MintDeep,
-            Foreground = Palette.OnInk,
+            Foreground = isDangerous ? Palette.OnBand : Palette.OnAccent,
         };
         proceed.Resources["ButtonBackgroundPointerOver"] = proceed.Background;
-        proceed.Resources["ButtonForegroundPointerOver"] = Palette.OnInk;
+        proceed.Resources["ButtonForegroundPointerOver"] = proceed.Foreground;
         cancel.Click += (_, _) => Close(false);
         proceed.Click += (_, _) => Close(true);
 

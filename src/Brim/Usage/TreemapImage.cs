@@ -5,11 +5,7 @@ namespace Brim.Usage;
 /// <summary>A treemap drawn into pixels, together with which node each pixel belongs to.</summary>
 internal sealed class TreemapImage
 {
-    /// <summary>Ground for what is too small to draw as a tile of its own.</summary>
-    private const uint Ground = 0xFF94989C;
 
-    /// <summary>Lines between tiles and around the top-level directories.</summary>
-    private const uint Ink = 0xFF33383D;
 
     private readonly Dictionary<int, TreemapRect> _rects;
 
@@ -62,11 +58,11 @@ internal sealed class TreemapImage
         var rects = TreemapLayout.Compute(tree, root, width, height, 1.0, cancellationToken);
         var pixels = new int[width * height];
         var nodes = new int[width * height];
-        Array.Fill(pixels, unchecked((int)Ground));
+        Array.Fill(pixels, unchecked((int)Palette.TreemapGround));
         Array.Fill(nodes, root);
         var byNode = new Dictionary<int, TreemapRect>(rects.Count);
         var parcels = new List<TreemapRect>();
-        var ink = unchecked((int)Ink);
+        var ink = unchecked((int)Palette.TreemapLine);
 
         foreach (var rect in rects)
         {
@@ -140,12 +136,12 @@ internal sealed class TreemapImage
             var children = tree.Children(node);
             if (children.IsEmpty)
             {
-                return Ground;
+                return Palette.TreemapGround;
             }
 
             node = children[0];
         }
 
-        return tree.IsDirectory(node) ? Ground : FileKinds.ColourOf(FileKinds.Of(tree.Name(node)));
+        return tree.IsDirectory(node) ? Palette.TreemapGround : FileKinds.ColourOf(FileKinds.Of(tree.Name(node)));
     }
 }

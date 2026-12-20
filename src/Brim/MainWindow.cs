@@ -33,7 +33,7 @@ internal sealed class MainWindow : Window
     {
         IsVisible = false,
         TextWrapping = TextWrapping.Wrap,
-        Foreground = Palette.OnInk,
+        Foreground = Palette.OnBand,
         Background = Palette.Failure,
         Padding = new Thickness(16, 10),
     };
@@ -47,8 +47,8 @@ internal sealed class MainWindow : Window
         CornerRadius = new CornerRadius(3),
     };
 
-    private readonly Button _scan = ActionButton("Scan", Palette.Orange, Palette.Ink, "#FB923C");
-    private readonly Button _cancel = ActionButton("Cancel scan", Brushes.Transparent, Palette.OnInk, "#454A50");
+    private readonly Button _scan = ActionButton("Scan", Palette.Orange, Palette.OnOrange, Palette.OrangeHover);
+    private readonly Button _cancel = ActionButton("Cancel scan", Brushes.Transparent, Palette.OnBand, Palette.BandHover);
     private readonly ProgressBar _progress = new()
     {
         Minimum = 0,
@@ -57,13 +57,13 @@ internal sealed class MainWindow : Window
         MinHeight = 3,
         CornerRadius = new CornerRadius(0),
         Foreground = Palette.Mint,
-        Background = Palette.Ink,
+        Background = Palette.Band,
     };
 
     private readonly TextBlock _status = new()
     {
         VerticalAlignment = VerticalAlignment.Center,
-        Foreground = Palette.OnInkQuiet,
+        Foreground = Palette.OnBandQuiet,
         FontFamily = Palette.Figures,
         FontSize = 13,
     };
@@ -88,7 +88,7 @@ internal sealed class MainWindow : Window
     private readonly TreemapControl _treemap = new();
     private readonly WrapPanel _legend = new() { Margin = new Thickness(0, 10, 0, 0) };
     private readonly StackPanel _summary = new() { Orientation = Orientation.Horizontal, Spacing = 22 };
-    private readonly Button _skipped = ActionButton("", Brushes.Transparent, Palette.MintDeep, "#C5F2EA");
+    private readonly Button _skipped = ActionButton("", Brushes.Transparent, Palette.MintDeep, Palette.AccentHover);
 
     /// <summary>Stands where the map will be: says what to do, and counts along during a scan.</summary>
     private readonly TextBlock _stageFigure = new()
@@ -228,7 +228,7 @@ internal sealed class MainWindow : Window
             FontFamily = Palette.Figures,
             FontSize = 22,
             FontWeight = FontWeight.Bold,
-            Foreground = Palette.OnInk,
+            Foreground = Palette.OnBand,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 14, 0),
         };
@@ -238,7 +238,7 @@ internal sealed class MainWindow : Window
             Spacing = 8,
             Children = { BuildMark(26), wordmark, _volumes, _scan, _cancel },
         };
-        var header = new DockPanel { Background = Palette.Ink, LastChildFill = true };
+        var header = new DockPanel { Background = Palette.Band, LastChildFill = true };
         var headerRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(16, 10) };
         _status.HorizontalAlignment = HorizontalAlignment.Right;
         Grid.SetColumn(_status, 1);
@@ -472,7 +472,7 @@ internal sealed class MainWindow : Window
         mark.Children.Add(new Avalonia.Controls.Shapes.Path
         {
             Data = Geometry.Parse("M 20,24 V 80 A 16,16 0 0 0 36,96 H 92 A 16,16 0 0 0 108,80 V 24"),
-            Stroke = Palette.OnInk,
+            Stroke = Palette.OnBand,
             StrokeThickness = 10,
             StrokeLineCap = PenLineCap.Round,
             StrokeJoin = PenLineJoin.Round,
@@ -502,9 +502,9 @@ internal sealed class MainWindow : Window
         }
     }
 
-    private static Button ActionButton(string text, IBrush background, IBrush foreground, string hover)
+    private static Button ActionButton(string text, IBrush background, IBrush foreground, IBrush hover)
     {
-        var over = new SolidColorBrush(Color.Parse(hover)).ToImmutable();
+        var over = hover;
         var button = new Button
         {
             Content = text,
@@ -522,8 +522,8 @@ internal sealed class MainWindow : Window
         button.Resources["ButtonBackgroundPressed"] = over;
         button.Resources["ButtonForegroundPointerOver"] = foreground;
         button.Resources["ButtonForegroundPressed"] = foreground;
-        button.Resources["ButtonBackgroundDisabled"] = new SolidColorBrush(Color.Parse("#4A4F55")).ToImmutable();
-        button.Resources["ButtonForegroundDisabled"] = Palette.OnInkQuiet;
+        button.Resources["ButtonBackgroundDisabled"] = Palette.BandDisabled;
+        button.Resources["ButtonForegroundDisabled"] = Palette.OnBandQuiet;
         return button;
     }
 
@@ -950,7 +950,7 @@ internal sealed class MainWindow : Window
                 CornerRadius = new CornerRadius(3),
                 Padding = new Thickness(7, 2),
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = "cached", FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Palette.Ink },
+                Child = new TextBlock { Text = "cached", FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Palette.OnOrange },
             };
             ToolTip.SetTip(cached, tree.IsThinned
                 ? $"Saved scan from {usage.Result.ScannedAt:g}. Files under {ByteSize.Format(_cache.SmallestKeptBytes)} are summed up per directory. Press F5 to scan again."

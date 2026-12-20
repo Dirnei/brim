@@ -20,7 +20,6 @@ internal sealed class TreemapControl : Control
     private static readonly Pen SelectionPen = new(Brushes.White, 2);
     private static readonly Pen SelectionEdge = new(Palette.Orange, 5);
     private static readonly Pen FocusPen = new(Palette.Mint, 2);
-    private static readonly IBrush LabelPlate = new SolidColorBrush(Palette.InkColor, 0.82).ToImmutable();
     private static readonly Typeface LabelFace = new(Palette.Figures, FontStyle.Normal, FontWeight.SemiBold);
     private static readonly Typeface LabelFigureFace = new(Palette.Figures);
 
@@ -191,14 +190,14 @@ internal sealed class TreemapControl : Control
         }
 
         var name = new FormattedText(
-            new string(tree.Name(parcel.Node)), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, LabelFace, 13, Palette.OnInk)
+            new string(tree.Name(parcel.Node)), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, LabelFace, 13, Palette.OnBand)
         {
             MaxTextWidth = Math.Max(1, area.Width - 22),
             MaxLineCount = 1,
             Trimming = TextTrimming.CharacterEllipsis,
         };
         var size = new FormattedText(
-            ByteSize.Format(tree.AllocatedBytes(parcel.Node)), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, LabelFigureFace, 12, Palette.OnInkQuiet);
+            ByteSize.Format(tree.AllocatedBytes(parcel.Node)), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, LabelFigureFace, 12, Palette.OnBandQuiet);
 
         var showSize = area.Height >= 44 && size.Width + 22 <= area.Width;
         var plate = new Rect(
@@ -206,7 +205,7 @@ internal sealed class TreemapControl : Control
             area.Y + 4,
             Math.Max(name.Width, showSize ? size.Width : 0) + 12,
             name.Height + (showSize ? size.Height : 0) + 6);
-        context.DrawRectangle(LabelPlate, null, plate, 2, 2);
+        context.DrawRectangle(Palette.LabelPlate, null, plate, 2, 2);
         context.DrawText(name, new Point(plate.X + 6, plate.Y + 3));
         if (showSize)
         {
