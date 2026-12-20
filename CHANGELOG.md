@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/Dirnei/brim/compare/v1.0.0...v1.1.0) (2026-12-20)
+
+
+### Features
+
+* follow the Windows light or dark theme at startup ([4f48b6b](https://github.com/Dirnei/brim/commit/4f48b6b7572edb3eebac66dff7752d0a99c8053e))
+
 ## 1.0.0 (2026-12-06)
 
 
